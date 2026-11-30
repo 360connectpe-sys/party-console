@@ -24,8 +24,10 @@
 <label for="remote-sdp">SDP remoto</label><textarea id="remote-sdp" rows="3"></textarea>
 <p id="rtc-status" role="status">Pendiente · requiere segundo dispositivo y señalización manual.</p></section>
 <section id="report"><h2>Informe de fase 0</h2><p id="report-device"></p><p id="summary">Pendiente de mediciones.</p>
-<div class="table"><table><thead><tr><th>Resolución</th><th>Objetos</th><th>FPS</th><th>p50 / p95 / p99 (ms)</th><th>&gt;33,3 ms</th><th>&gt;50 ms</th><th>Peor bloque FPS</th><th>Estado</th></tr></thead><tbody id="results"></tbody></table></div>
+<div class="table"><table><caption>FPS promedio · prueba progresiva</caption><thead><tr><th>Resolución</th><th>10 objetos</th><th>80 objetos</th><th>240 objetos</th><th>500 objetos</th></tr></thead><tbody id="fps-grid"></tbody></table></div>
 <p id="network-report"></p><h3>Errores registrados</h3><ul id="errors"></ul>
+<details><summary>Ver métricas por etapa</summary>
+<div class="table"><table><thead><tr><th>Resolución</th><th>Objetos</th><th>FPS</th><th>p50 / p95 / p99 (ms)</th><th>&gt;33,3 ms</th><th>&gt;50 ms</th><th>Peor bloque FPS</th><th>Estado</th></tr></thead><tbody id="results"></tbody></table></div></details>
 <button id="export">Mostrar y exportar JSON</button><a id="download" hidden download="party-console-fase0.json">Descargar JSON</a><textarea id="json" aria-label="Informe JSON" readonly hidden rows="8"></textarea></section>
 </main>
 <script src="boot.js"></script><script src="device.js" defer></script><script src="graphics.js" defer></script><script src="network.js" defer></script><script src="report.js" defer></script>

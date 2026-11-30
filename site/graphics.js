@@ -2,6 +2,7 @@
   'use strict';
   var sizes = [[426, 240], [640, 360], [854, 480], [1280, 720], [1920, 1080]];
   var loads = [10, 80, 240, 500];
+  app.graphicsPlan = { sizes: sizes, loads: loads };
   var canvas = app.byId('scene');
   var stop = app.byId('stop');
   var run = app.byId('run');

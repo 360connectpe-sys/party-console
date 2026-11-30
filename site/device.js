@@ -157,7 +157,7 @@
     if (!/^Arrow(Left|Up|Right|Down)$/.test(action) || event.isComposing) { return; }
     if (target.tagName === 'SELECT' && /Up|Down/.test(action)) { return; }
     if (/^(INPUT|TEXTAREA)$/.test(target.tagName) && /Left|Right/.test(action)) { return; }
-    var nodes = document.querySelectorAll('a[href],button,input,select,textarea');
+    var nodes = document.querySelectorAll('a[href],button,input,select,textarea,summary');
     var focusable = Array.prototype.filter.call(nodes, function (node) { return !node.disabled && node.offsetWidth > 0; });
     var direction = /Left|Up/.test(action) ? -1 : 1;
     var index = focusable.indexOf(document.activeElement);

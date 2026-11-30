@@ -40,6 +40,24 @@
       tbody.appendChild(row);
       if (item.mode === 'progresiva') { latest[size + '/' + item.objects] = item; }
     });
+    var grid = app.byId('fps-grid');
+    grid.textContent = '';
+    app.graphicsPlan.sizes.forEach(function (dimensions) {
+      var size = dimensions.join(' × ');
+      var row = document.createElement('tr');
+      var label = document.createElement('th');
+      label.scope = 'row';
+      label.textContent = size;
+      row.appendChild(label);
+      app.graphicsPlan.loads.forEach(function (count) {
+        var cell = document.createElement('td');
+        var item = latest[size + '/' + count];
+        cell.textContent = item ? decimal(item.fps) + (item.state === 'completa' ? '' : ' *') : '—';
+        if (item) { cell.title = item.state; }
+        row.appendChild(cell);
+      });
+      grid.appendChild(row);
+    });
     var good = Object.keys(latest).map(function (key) { return latest[key]; }).filter(function (item) {
       return item.state === 'completa' && item.fps >= 55 && item.p95Ms <= 22 && item.worstBlockFps >= 50;
     });
@@ -58,11 +76,15 @@
       })
     } : null;
     var recommendation = data.recommendation;
+    var lastSoak = data.graphics.filter(function (item) { return item.mode === '5 min'; }).pop();
+    var soakNote = lastSoak ? ' · Última prueba de 5 min ' + lastSoak.width + ' × ' + lastSoak.height +
+      ' / ' + lastSoak.objects + ' objetos · ' + lastSoak.state + ' · ' + decimal(lastSoak.fps) + ' FPS' : '';
     app.byId('summary').textContent = recommendation ?
       'Resolución recomendada ' + best.width + ' × ' + best.height + ' · calidad ' + recommendation.quality +
       ' · capacidad observada ' + best.objects + ' objetos y ocho jugadores simulados · ' +
       (recommendation.needsSoakConfirmation ? 'pendiente de confirmar con prueba prolongada' : 'verificada en prueba prolongada') :
       data.graphics.length ? 'Sin resolución validada para el objetivo de 60 FPS con las etapas registradas.' : 'Pendiente de mediciones.';
+    app.byId('summary').textContent += soakNote;
     app.renderDevice();
     app.renderNetwork();
   };

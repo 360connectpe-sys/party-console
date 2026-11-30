@@ -223,8 +223,11 @@
     function publish() {
       if (rtcJob !== job || !peer.localDescription || peer.iceGatheringState !== 'complete') { return; }
       clearTimeout(job.gatherDeadline);
-      app.byId('local').value = peer.localDescription.sdp;
-      rtcStatus(job, 'SDP local listo para transferir');
+      var sdp = peer.localDescription.sdp;
+      job.stats.localCandidates = (sdp.match(/^a=candidate:/gm) || []).length;
+      app.byId('local').value = sdp;
+      rtcStatus(job, job.stats.localCandidates ? 'SDP local listo para transferir' :
+        'SDP disponible sin candidatos ICE locales · conexión sin verificar');
     }
     peer.onicegatheringstatechange = publish;
     peer.onicecandidate = function (event) { if (!event.candidate) { publish(); } };
