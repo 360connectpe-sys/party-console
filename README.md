@@ -35,3 +35,7 @@ GitHub Pages aloja archivos estáticos. La fase incluye un relay TLS para prueba
 El workflow de GitHub Actions empaqueta `site/` como artefacto de Pages y se ejecuta en pushes a `main` o `master`, o manualmente. Un administrador del repositorio debe seleccionar **Settings → Pages → Build and deployment → Source → GitHub Actions** si el token del workflow no puede habilitar Pages. Después puede reejecutar el workflow desde **Actions**. Cuando se publica, la URL efectiva figura en la ejecución y en el entorno `github-pages`.
 
 Para una vista local, sirve `site/` con cualquier servidor estático, por ejemplo `python3 -m http.server 3000 --directory site`. Para ejecutar la automatización se usan Node 24, Playwright, Chromium, Python con `websockets` y OpenSSL. Las herramientas de prueba son independientes del sitio. Ejecuta `node --expose-internals tests/browser.cjs` con Playwright en la ruta de módulos y, si corresponde, `CHROMIUM_BIN` apuntando al binario. La suite usa un certificado local temporal, comprueba ES5, realiza la prueba progresiva y valida el flujo de cinco minutos con un reloj acelerado. Si Chromium no entrega candidatos locales, informa que el canal WebRTC queda pendiente. Ejecuta con `REQUIRE_RTC=1` para exigir que esa conexión se complete.
+
+## Fase 1
+
+La consola y el servidor WSS están en la rama local `phase-1/multiplayer-console`. El diagnóstico y su workflow de Pages se conservan. Consulta [cómo ejecutar, desplegar y medir la sala 2D](docs/phase-1.md).

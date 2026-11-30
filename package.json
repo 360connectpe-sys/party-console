@@ -1,0 +1,15 @@
+{
+  "name": "party-console",
+  "version": "1.0.0",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server/index.cjs",
+    "test": "node --test tests/phase1-server.cjs",
+    "test:phase1-browser": "node --expose-internals tests/phase1-browser.cjs"
+  },
+  "dependencies": {
+    "qrcode": "1.5.4",
+    "ws": "^8.21.0"
+  }
+}

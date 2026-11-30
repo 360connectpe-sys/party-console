@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Party Console · Sala 2D</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header><a href="/play/" class="brand">PARTY<span>CONSOLE</span></a><a href="/">Diagnóstico del dispositivo</a></header>
+  <main>
+    <section id="lobby">
+      <h1>Sala multijugador</h1>
+      <p>Abre la consola en el televisor. Escanea el QR con tu celular o introduce el código para usarlo como mando.</p>
+      <div class="lobby-grid">
+        <div class="card">
+          <h2>Televisor</h2>
+          <button id="create" class="primary">Crear sala</button>
+          <button id="resume" hidden>Recuperar sala</button>
+        </div>
+        <form class="card" id="join">
+          <h2>Celular</h2>
+          <label for="code">Código de sala</label>
+          <input id="code" required maxlength="6" autocapitalize="characters" spellcheck="false" autocomplete="off" placeholder="ABC234">
+          <button class="primary">Unirme como jugador</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="host" hidden>
+      <div class="heading"><h1>Patio de práctica</h1><p id="host-status" aria-live="polite"></p></div>
+      <div class="host-grid">
+        <div>
+          <canvas id="arena" width="426" height="240" aria-label="Patio 2D con los personajes de la sala"></canvas>
+          <p id="frames" class="metrics">Esperando fotogramas…</p>
+          <p id="host-rtt" class="metrics"></p>
+        </div>
+        <aside class="card">
+          <h2>Código de sala</h2>
+          <div id="room-code" class="code"></div>
+          <img id="qr" width="160" height="160" alt="QR para unirse a la sala">
+          <p id="players" aria-live="polite"></p>
+          <button id="host-exit">Cerrar sala</button>
+        </aside>
+      </div>
+    </section>
+
+    <section id="controller" hidden>
+      <div class="heading"><h1 id="player-title">Mando</h1><p id="controller-status" aria-live="polite"></p></div>
+      <div class="pad card" id="pad" aria-label="Mando multitáctil">
+        <div class="dpad">
+          <button type="button" data-bit="1" aria-label="Arriba">▲</button>
+          <button type="button" data-bit="2" aria-label="Izquierda">◀</button>
+          <button type="button" data-bit="4" aria-label="Abajo">▼</button>
+          <button type="button" data-bit="8" aria-label="Derecha">▶</button>
+        </div>
+        <button type="button" class="action" data-bit="16" aria-label="Correr">A<span>Correr</span></button>
+      </div>
+      <p id="controller-rtt" class="metrics"></p>
+      <p id="peer-rtt" class="metrics"></p>
+      <button id="rtc">Probar WebRTC</button>
+      <p id="rtc-status" class="metrics" aria-live="polite">Prueba directa opcional. El mando sigue usando el servidor.</p>
+      <button id="controller-exit">Salir de la sala</button>
+    </section>
+    <p id="status" role="status"></p>
+  </main>
+  <script src="transport.js" defer></script>
+  <script src="arena.js" defer></script>
+  <script src="rtc.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
