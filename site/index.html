@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Party Console · Diagnóstico</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><span>PARTY CONSOLE / FASE 0</span><h1>Diagnóstico de consola</h1><p>Samsung TU8000 · Abre esta página en el televisor y usa las flechas y OK.</p></header>
+<nav aria-label="Secciones"><a href="#device">Dispositivo</a><a href="#graphics">Gráficos</a><a href="#network">Conexión</a><a href="#report">Informe</a></nav>
+<main>
+<section id="device"><h2>Dispositivo</h2><p id="boot" role="status">Esperando JavaScript. Si este mensaje permanece, revisa la lista de errores.</p>
+<dl id="capabilities"></dl>
+<button id="sound">Reproducir tono</button><button id="fullscreen">Pantalla completa</button><button id="remote">Probar control remoto</button>
+<p id="device-status" role="status"></p><p id="keys">Pulsa flechas y OK para registrar eventos.</p></section>
+<section id="graphics"><h2>Benchmark gráfico</h2>
+<label for="resolution">Resolución de prueba prolongada</label>
+<select id="resolution"><option>426 × 240</option><option selected>640 × 360</option><option>854 × 480</option><option>1280 × 720</option><option>1920 × 1080</option></select>
+<button id="run">Iniciar prueba progresiva</button><button id="soak">Iniciar prueba de 5 minutos</button><button id="stop" disabled>Cancelar prueba</button>
+<p id="progress" role="status">Pendiente. Mantén esta pestaña visible durante las pruebas.</p>
+<canvas id="scene" width="426" height="240" aria-label="Escenario de prueba"></canvas></section>
+<section id="network"><h2>Conexión con celulares</h2><p>Abre esta misma página en Android o iOS. Cada dispositivo registra sus propios resultados.</p>
+<h3>WebSocket · servidor intermediario</h3><p>Sin sala, usa un endpoint WSS de eco para medir el RTT al servidor. Con sala, usa un relay WSS que reenvíe texto entre clientes y abre la misma sala en ambos dispositivos.</p>
+<label for="endpoint">Endpoint WSS</label><input id="endpoint" type="url" placeholder="wss://servidor.example/ruta"><label for="room">Sala de diagnóstico (opcional)</label><input id="room" maxlength="40" placeholder="Ej. prueba-tu8000"><button id="ws-start">Conectar</button><button id="ws-stop">Desconectar</button>
+<p id="ws-status" role="status">Pendiente · requiere servidor WSS.</p>
+<h3>WebRTC · dos dispositivos</h3><p>Genera una oferta en un dispositivo. Copia el SDP local al cuadro remoto del otro, genera la respuesta y aplícala en el dispositivo que creó la oferta. Intercambia los textos mediante un canal de confianza.</p>
+<button id="offer">Generar oferta</button><button id="answer">Generar respuesta</button><button id="apply">Aplicar respuesta</button><button id="rtc-stop">Cerrar WebRTC</button>
+<label for="local">SDP local</label><textarea id="local" readonly rows="3"></textarea>
+<label for="remote-sdp">SDP remoto</label><textarea id="remote-sdp" rows="3"></textarea>
+<p id="rtc-status" role="status">Pendiente · requiere segundo dispositivo y señalización manual.</p></section>
+<section id="report"><h2>Informe de fase 0</h2><p id="report-device"></p><p id="summary">Pendiente de mediciones.</p>
+<div class="table"><table><thead><tr><th>Resolución</th><th>Objetos</th><th>FPS</th><th>p50 / p95 / p99 (ms)</th><th>&gt;33,3 ms</th><th>&gt;50 ms</th><th>Peor bloque FPS</th><th>Estado</th></tr></thead><tbody id="results"></tbody></table></div>
+<p id="network-report"></p><h3>Errores registrados</h3><ul id="errors"></ul>
+<button id="export">Mostrar y exportar JSON</button><a id="download" hidden download="party-console-fase0.json">Descargar JSON</a><textarea id="json" aria-label="Informe JSON" readonly hidden rows="8"></textarea></section>
+</main>
+<script src="boot.js"></script><script src="device.js" defer></script><script src="graphics.js" defer></script><script src="network.js" defer></script><script src="report.js" defer></script>
+</body></html>
