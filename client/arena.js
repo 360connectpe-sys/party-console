@@ -4,6 +4,8 @@
   var metrics = document.getElementById('frames');
   var ctx, field, generation = 0, visibility = 0, players = {};
   var width = 426, height = 240, step = 1000 / 30;
+  var resolutions = { 240: [426, 240], 360: [640, 360], 480: [854, 480] };
+  var size = resolutions[240], resolutionVersion = 0;
   var colors = ['#65edba', '#ffc866', '#ff7486', '#83c6ff', '#b5a0ff', '#d3ed7c', '#ffaae0', '#e4ede9'];
   var obstacles = [[180, 91, 66, 16], [118, 149, 28, 14], [280, 149, 28, 14]];
   var arena = window.partyArena = {};
@@ -12,7 +14,6 @@
   function makeField() {
     ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) { throw new Error('Canvas 2D no disponible'); }
-    ctx.imageSmoothingEnabled = false;
     field = document.createElement('canvas');
     field.width = width;
     field.height = height;
@@ -89,19 +90,41 @@
     players = next;
   };
   arena.input = function (id, mask) { if (players[id]) { players[id].mask = mask; } };
+  arena.resolution = function (height) {
+    var selected = resolutions[height];
+    if (!selected || selected === size) { return; }
+    size = selected;
+    resolutionVersion += 1;
+    metrics.textContent = 'Midiendo fotogramas… · ' + size.join(' × ');
+    if (ctx) { resize(); paint(); }
+  };
+
+  function resize() {
+    canvas.width = size[0];
+    canvas.height = size[1];
+    ctx.imageSmoothingEnabled = false;
+    ctx.setTransform(size[0] / width, 0, 0, size[1] / height, 0, 0);
+  }
+
   arena.neutral = function () { Object.keys(players).forEach(function (id) { players[id].mask = 0; }); };
   arena.stop = function () { generation += 1; players = {}; };
 
   arena.start = function () {
     if (!field) { makeField(); }
     var current = ++generation;
-    var previous, lastPaint, lastNotice, lastVisibility;
+    var previous, lastPaint, lastNotice, lastVisibility, lastResolution;
     var debt = 0;
     var intervals = [];
+    resize();
     paint();
     function frame(time) {
       if (current !== generation) { return; }
       requestAnimationFrame(frame);
+      if (lastResolution !== resolutionVersion) {
+        lastResolution = resolutionVersion;
+        intervals.length = 0;
+        lastVisibility = undefined;
+      }
       if (lastVisibility !== visibility || document.hidden) {
         lastVisibility = visibility;
         previous = lastPaint = lastNotice = time;
@@ -125,7 +148,7 @@
         sorted.forEach(function (delta) { total += delta; if (delta > 50) { slow += 1; } });
         metrics.textContent = (1000 * sorted.length / total).toFixed(1) + ' FPS · p95 ' +
           sorted[Math.ceil(sorted.length * 0.95) - 1].toFixed(1) + ' ms · ' + slow +
-          '/' + sorted.length + ' fotogramas >50 ms · 426 × 240';
+          '/' + sorted.length + ' fotogramas >50 ms · ' + size.join(' × ');
       }
     }
     requestAnimationFrame(frame);

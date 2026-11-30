@@ -7,11 +7,16 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header><a href="/play/" class="brand">PARTY<span>CONSOLE</span></a><a href="/">Diagnóstico del dispositivo</a></header>
+  <header><a href="./" class="brand">PARTY<span>CONSOLE</span></a><a href="../">Diagnóstico del dispositivo</a></header>
   <main>
     <section id="lobby">
       <h1>Sala multijugador</h1>
       <p>Abre la consola en el televisor. Escanea el QR con tu celular o introduce el código para usarlo como mando.</p>
+      <div id="relay-config" class="card" hidden>
+        <label for="relay-url">Servidor de la sala (HTTPS)</label>
+        <input id="relay-url" type="url" placeholder="https://nombre.onrender.com" autocomplete="off" spellcheck="false">
+        <p>El servidor gratuito puede tardar cerca de un minuto en responder al primer acceso.</p>
+      </div>
       <div class="lobby-grid">
         <div class="card">
           <h2>Televisor</h2>
@@ -34,6 +39,12 @@
           <canvas id="arena" width="426" height="240" aria-label="Patio 2D con los personajes de la sala"></canvas>
           <p id="frames" class="metrics">Esperando fotogramas…</p>
           <p id="host-rtt" class="metrics"></p>
+          <label for="render-size">Resolución interna</label>
+          <select id="render-size">
+            <option value="240">240p (426 × 240)</option>
+            <option value="360">360p (640 × 360)</option>
+            <option value="480">480p (854 × 480)</option>
+          </select>
         </div>
         <aside class="card">
           <h2>Código de sala</h2>
@@ -64,6 +75,7 @@
     </section>
     <p id="status" role="status"></p>
   </main>
+  <script src="deployment.js" defer></script>
   <script src="transport.js" defer></script>
   <script src="arena.js" defer></script>
   <script src="rtc.js" defer></script>

@@ -13,7 +13,7 @@ const assets = new Map([
   ['/', 'site/index.html'], ['/index.html', 'site/index.html'],
   ...['boot.js', 'device.js', 'graphics.js', 'network.js', 'report.js', 'style.css'].map(name => ['/' + name, 'site/' + name]),
   ['/play/', 'client/index.html'],
-  ...['app.js', 'arena.js', 'transport.js', 'rtc.js', 'style.css'].map(name => ['/play/' + name, 'client/' + name])
+  ...['app.js', 'arena.js', 'transport.js', 'rtc.js', 'style.css', 'deployment.js'].map(name => ['/play/' + name, 'client/' + name])
 ]);
 const mime = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8' };
 const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -22,9 +22,17 @@ const tokenPattern = /^[a-f0-9]{48}$/;
 const maxBuffered = 64 * 1024;
 
 function createPartyServer(options = {}) {
-  const { tls, publicOrigin, graceMs = 120000, maxRooms = 100, heartbeatMs = 10000, inputLeaseMs = 1200 } = options;
+  const { tls, publicOrigin, frontendUrl, graceMs = 120000, maxRooms = 100, heartbeatMs = 10000, inputLeaseMs = 1200 } = options;
   if (publicOrigin && (new URL(publicOrigin).origin !== publicOrigin || !/^https?:\/\//.test(publicOrigin))) {
     throw new Error('PUBLIC_ORIGIN debe ser un origen HTTP(S) sin barra final');
+  }
+  const frontend = frontendUrl ? new URL(frontendUrl) : null;
+  if (frontend && (frontend.protocol !== 'https:' || frontend.username || frontend.password ||
+    frontend.search || frontend.hash || !frontend.pathname.endsWith('/'))) {
+    throw new Error('FRONTEND_URL debe ser una URL HTTPS, sin consulta ni fragmento y con barra final');
+  }
+  if (frontend && !publicOrigin?.startsWith('https://')) {
+    throw new Error('FRONTEND_URL requiere PUBLIC_ORIGIN o RENDER_EXTERNAL_URL con HTTPS');
   }
   const rooms = new Map();
   const qrCache = new Map();
@@ -47,7 +55,12 @@ function createPartyServer(options = {}) {
       const code = url.searchParams.get('room');
       if (!codePattern.test(code || '') || !rooms.has(code)) { res.writeHead(404).end(); return; }
       let target;
-      try { target = new URL('/play/?room=' + code, originFor(req)).href; }
+      try {
+        const invitation = new URL(frontend ? frontend.href : '/play/', originFor(req));
+        invitation.searchParams.set('room', code);
+        if (frontend) invitation.searchParams.set('relay', publicOrigin);
+        target = invitation.href;
+      }
       catch { res.writeHead(400).end(); return; }
       const cached = qrCache.get(code);
       const png = cached?.target === target ? cached.png : QRCode.toBuffer(target, { width: 256, margin: 4 });
@@ -201,7 +214,8 @@ function createPartyServer(options = {}) {
   }
 
   server.on('upgrade', (req, socket, head) => {
-    if (req.url !== '/socket' || !req.headers.origin || req.headers.origin !== originFor(req)) {
+    const origin = req.headers.origin;
+    if (req.url !== '/socket' || !origin || (origin !== originFor(req) && origin !== frontend?.origin)) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       return;
     }
@@ -251,10 +265,11 @@ function createPartyServer(options = {}) {
 }
 
 if (require.main === module) {
-  const { TLS_CERT, TLS_KEY, PUBLIC_ORIGIN, PORT = 3000, HOST = '127.0.0.1' } = process.env;
+  const { TLS_CERT, TLS_KEY, FRONTEND_URL, RENDER_EXTERNAL_URL, PORT = 3000, HOST = '127.0.0.1' } = process.env;
+  const publicOrigin = process.env.PUBLIC_ORIGIN || RENDER_EXTERNAL_URL;
   if (!!TLS_CERT !== !!TLS_KEY) throw new Error('Configura TLS_CERT y TLS_KEY juntos');
   const tls = TLS_CERT ? { cert: readFileSync(TLS_CERT), key: readFileSync(TLS_KEY), minVersion: 'TLSv1.2' } : undefined;
-  const app = createPartyServer({ tls, publicOrigin: PUBLIC_ORIGIN });
-  app.server.listen(Number(PORT), HOST, () => console.log('Party Console en ' + (PUBLIC_ORIGIN || (tls ? 'https://' : 'http://') + HOST + ':' + app.server.address().port)));
+  const app = createPartyServer({ tls, publicOrigin, frontendUrl: FRONTEND_URL });
+  app.server.listen(Number(PORT), HOST, () => console.log('Party Console en ' + (publicOrigin || (tls ? 'https://' : 'http://') + HOST + ':' + app.server.address().port)));
 }
 module.exports = { createPartyServer };

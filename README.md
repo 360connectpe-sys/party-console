@@ -38,4 +38,4 @@ Para una vista local, sirve `site/` con cualquier servidor estático, por ejempl
 
 ## Fase 1
 
-La consola y el servidor WSS están en la rama local `phase-1/multiplayer-console`. El diagnóstico y su workflow de Pages se conservan. Consulta [cómo ejecutar, desplegar y medir la sala 2D](docs/phase-1.md).
+La consola y el servidor WSS están en la rama `phase-1/multiplayer-console`. El artefacto de Pages conserva el diagnóstico en la raíz e incluye la consola en `play/`. Consulta [cómo ejecutar, desplegar y medir la sala 2D](docs/phase-1.md).

@@ -22,6 +22,28 @@
   };
   var rtts = { pong: [], 'tv-pong': [], rtc: [] };
   var storagePrefix = 'party-console-phase1:';
+  var deployment = window.partyDeployment;
+  var relayField = byId('relay-url');
+  var activeRelay;
+  function relayOrigin(value) {
+    var input = String(value || '').replace(/^\s+|\s+$/g, '');
+    if (!/^https:\/\/[^\s\/@?#]+\/?$/i.test(input)) { return ''; }
+    var link = document.createElement('a');
+    link.href = input;
+    return link.hostname && link.protocol === 'https:' ? link.protocol + '//' + link.host : '';
+  }
+
+  function queryRelay() {
+    var match = location.search.match(/(?:^|[?&])relay=([^&]*)/);
+    if (!match) { return ''; }
+    try { return relayOrigin(decodeURIComponent(match[1])); } catch (error) { return ''; }
+  }
+
+  function selectedRelay() {
+    return deployment.staticOnly ? relayOrigin(relayField.value) : location.protocol + '//' + location.host;
+  }
+
+  function sessionKey(key) { return 'session:' + (activeRelay || selectedRelay()) + ':' + key; }
   var injectedCode = (location.search.match(/(?:^|[?&])room=([23456789A-HJ-NP-Z]{6})(?:&|$)/i) || [])[1];
 
   function stored(key, value) {
@@ -143,8 +165,9 @@
       controls();
       return;
     }
-    if (!(code >= 37 && code <= 40) || event.target.tagName === 'INPUT') { return; }
-    var nodes = Array.prototype.filter.call(document.querySelectorAll('a[href],button,input'), function (node) {
+    if (!(code >= 37 && code <= 40) || event.target.tagName === 'INPUT' ||
+        (event.target.tagName === 'SELECT' && (code === 38 || code === 40))) { return; }
+    var nodes = Array.prototype.filter.call(document.querySelectorAll('a[href],button,input,select'), function (node) {
       return !node.disabled && node.offsetWidth > 0;
     });
     var index = nodes.indexOf(document.activeElement);
@@ -171,25 +194,36 @@
     arena.stop();
     session = null;
     show('lobby');
-    byId('resume').hidden = !stored('host');
+    activeRelay = null;
+    updateResume();
   }
 
   function start(request, saved) {
     if (session) { transport.stop(true); reset(); }
+    activeRelay = selectedRelay();
+    if (!activeRelay) {
+      byId('status').textContent = 'Introduce el origen HTTPS del servidor, sin ruta.';
+      relayField.focus();
+      return;
+    }
+    if (deployment.staticOnly) {
+      relayField.value = activeRelay;
+      stored('relay', activeRelay);
+    }
     drops = restores = 0;
     disconnected = false;
     session = saved || null;
     resetLatency();
-    transport.start(request, saved);
+    transport.start(request, saved, activeRelay);
   }
 
   function join(code) {
     byId('code').value = code;
-    start({ t: 'join', code: code }, stored(code));
+    start({ t: 'join', code: code }, stored(sessionKey(code)));
   }
 
   function leave() {
-    if (session) { stored(slot(session), null); }
+    if (session) { stored(sessionKey(slot(session)), null); }
     transport.stop(true);
     reset();
     byId('status').textContent = 'Saliste de la sala.';
@@ -197,7 +231,7 @@
 
   byId('create').onclick = function () { start({ t: 'create' }); };
   byId('resume').onclick = function () {
-    var saved = stored('host');
+    var saved = stored(sessionKey('host'));
     if (saved) { start({ t: 'create' }, saved); }
   };
   byId('join').onsubmit = function (event) {
@@ -215,7 +249,7 @@
       if (disconnected) { restores += 1; disconnected = false; resetLatency(); }
       online = true;
       session = detail;
-      stored(slot(session), session);
+      stored(sessionKey(slot(session)), session);
       status.textContent = '';
       if (session.id) {
         show('controller');
@@ -225,7 +259,7 @@
         show('host');
         byId('host-status').textContent = 'Sala activa';
         byId('room-code').textContent = session.code;
-        byId('qr').src = '/play/qr.png?room=' + session.code;
+        byId('qr').src = activeRelay + '/play/qr.png?room=' + session.code;
         if (first) {
           try { arena.start(); } catch (error) { status.textContent = 'No se pudo iniciar el escenario · ' + error.message; }
           byId('host-exit').focus();
@@ -235,7 +269,7 @@
     }
 
     if (state === 'rejected' || state === 'unsupported') {
-      if (session) { stored(slot(session), null); }
+      if (session) { stored(sessionKey(slot(session)), null); }
       reset();
       status.textContent = state === 'unsupported' ? 'WebSocket no está disponible en este navegador.' :
         (errors[detail] || 'El servidor rechazó la conexión.') +
@@ -254,7 +288,8 @@
       var target = session ? byId(session.id ? 'controller-status' : 'host-status') : status;
       target.textContent = 'Conexión perdida. Reintentando…';
     } else if (!session) {
-      status.textContent = state === 'retry' ? 'Reconectando…' : 'Conectando…';
+      status.textContent = state === 'retry' ? 'Reconectando…' :
+        deployment.staticOnly ? 'Conectando al servidor… El primer acceso puede tardar cerca de un minuto.' : 'Conectando…';
     }
   };
 
@@ -299,6 +334,26 @@
     rtc.status(metric('WebRTC directo', rtts.rtc));
   };
 
-  byId('resume').hidden = !stored('host');
-  if (injectedCode) { join(injectedCode.toUpperCase()); }
+  function updateResume() { byId('resume').hidden = !stored(sessionKey('host')); }
+
+  var renderSize = byId('render-size');
+  var savedSize = stored('resolution');
+  if (/^(240|360|480)$/.test(savedSize || '')) { renderSize.value = savedSize; }
+  function applySize() {
+    arena.resolution(renderSize.value);
+    stored('resolution', renderSize.value);
+  }
+  renderSize.onchange = applySize;
+  applySize();
+
+  if (deployment.staticOnly) {
+    byId('relay-config').hidden = false;
+    relayField.value = queryRelay() || relayOrigin(deployment.relayOrigin) || relayOrigin(stored('relay'));
+    relayField.oninput = updateResume;
+  }
+  updateResume();
+  if (injectedCode) {
+    byId('code').value = injectedCode.toUpperCase();
+    if (selectedRelay()) { join(byId('code').value); }
+  }
 }());

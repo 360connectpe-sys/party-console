@@ -50,3 +50,7 @@ canvas{display:block;width:100%;max-height:68vh;object-fit:contain;background:#1
   header{margin:4px 0 8px}
   .dpad{grid-template-rows:repeat(3,48px)}
 }
+
+#relay-config{max-width:640px;margin:16px 0}
+#relay-url,#render-size{font:inherit;color:#edf5ff;background:#111d30;border:2px solid #526887;border-radius:6px;padding:8px 12px;min-height:48px}
+#relay-url{display:block;width:100%;margin:6px 0 10px}

@@ -2,7 +2,12 @@
 
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
-const { readdirSync, readFileSync } = require('node:fs');
+const { readdirSync, readFileSync, mkdtempSync, rmSync } = require('node:fs');
+const { execFileSync } = require('node:child_process');
+const { createServer: httpsServer } = require('node:https');
+const { createServer: netServer } = require('node:net');
+const { tmpdir } = require('node:os');
+const QRCode = require('qrcode');
 const { join } = require('node:path');
 const { chromium } = require('playwright');
 const { WebSocket } = require('ws');
@@ -29,13 +34,39 @@ function sprite() {
 }
 
 async function run() {
-  const app = createPartyServer({ tls: certificate() });
-  app.server.listen(0, '127.0.0.1');
-  await once(app.server, 'listening');
-  const url = 'https://127.0.0.1:' + app.server.address().port;
+  const staging = mkdtempSync(join(tmpdir(), 'party-pages-test-'));
+  const artifact = join(staging, 'site');
+  const tls = certificate();
+  const types = { html: 'text/html', css: 'text/css', js: 'text/javascript' };
+  const pages = httpsServer(tls, (req, res) => {
+    const route = new URL(req.url, 'https://localhost').pathname;
+    const match = route.match(/^\/party-console\/(play\/)?([a-z-]+\.(html|js|css))?$/);
+    if (!match) { res.writeHead(404).end(); return; }
+    try {
+      const file = join(artifact, match[1] || '', match[2] || 'index.html');
+      res.writeHead(200, { 'Content-Type': types[match[3] || 'html'] }).end(readFileSync(file));
+    } catch { res.destroy(); }
+  });
+  let app;
   let browser;
   let inputTimer;
   try {
+    pages.listen(0, '127.0.0.1');
+    await once(pages, 'listening');
+    const pagesOrigin = 'https://127.0.0.1:' + pages.address().port;
+    const play = pagesOrigin + '/party-console/play/';
+    const reservation = netServer();
+    reservation.listen(0, '127.0.0.1');
+    await once(reservation, 'listening');
+    const relayPort = reservation.address().port;
+    await new Promise(resolve => reservation.close(resolve));
+    const url = 'https://127.0.0.1:' + relayPort;
+    app = createPartyServer({ tls, publicOrigin: url, frontendUrl: play });
+    app.server.listen(relayPort, '127.0.0.1');
+    await once(app.server, 'listening');
+    execFileSync(process.execPath, [join(__dirname, '..', 'scripts', 'build-pages.cjs'), artifact],
+      { env: { ...process.env, PARTY_RELAY_ORIGIN: '' } });
+    assert.match(readFileSync(join(artifact, 'index.html'), 'utf8'), /Diagnóstico de consola/);
     browser = await chromium.launch({
       executablePath: process.env.CHROMIUM_BIN || '/usr/bin/chromium',
       args: ['--no-sandbox', '--ignore-certificate-errors']
@@ -57,13 +88,21 @@ async function run() {
       });
     }
 
-    await tv.goto(url + '/play/');
+    await tv.goto(play);
+    await tv.click('#create');
+    await tv.getByText('Introduce el origen HTTPS del servidor, sin ruta.').waitFor();
+    await tv.fill('#relay-url', url);
     await tv.locator('#create').focus();
     await tv.keyboard.press('Enter');
     await tv.waitForFunction(() => document.getElementById('qr').naturalWidth === 256);
     const code = await tv.locator('#room-code').textContent();
     assert.match(code, /^[23456789A-HJ-NP-Z]{6}$/);
-    await phone.goto(url + '/play/?room=' + code);
+    const invitation = new URL(play);
+    invitation.searchParams.set('room', code);
+    invitation.searchParams.set('relay', url);
+    const qrResponse = await tv.request.get(url + '/play/qr.png?room=' + code, { ignoreHTTPSErrors: true });
+    assert.deepEqual(await qrResponse.body(), await QRCode.toBuffer(invitation.href, { width: 256, margin: 4 }));
+    await phone.goto(invitation.href);
     await phone.getByRole('heading', { name: 'Mando · Jugador 1' }).waitFor();
     await tv.getByText('1 / 8 mandos conectados').waitFor();
     await phone.waitForFunction(() => document.getElementById('peer-rtt').textContent.includes('RTT '));
@@ -98,7 +137,7 @@ async function run() {
     const auxiliary = [];
     for (let count = 0; count < 7; count += 1) {
       const socket = new WebSocket(url.replace('https:', 'wss:') + '/socket', {
-        origin: url, rejectUnauthorized: false
+        origin: pagesOrigin, rejectUnauthorized: false
       });
       await once(socket, 'open');
       const ready = once(socket, 'message');
@@ -120,6 +159,18 @@ async function run() {
     const loaded = await tv.locator('#frames').textContent();
     assert(parseFloat(loaded) >= 20 && parseFloat(loaded) <= 32);
     console.log('OK · ocho personajes activos en el patio local · ' + loaded);
+    for (const [height, width] of [[360, 640], [480, 854], [240, 426]]) {
+      await tv.selectOption('#render-size', String(height));
+      await tv.waitForFunction(({ width, height }) => {
+        const canvas = document.getElementById('arena');
+        const metrics = document.getElementById('frames').textContent;
+        return canvas.width === width && canvas.height === height && /^\d/.test(metrics) &&
+          metrics.includes(width + ' × ' + height);
+      }, { width, height });
+      assert(parseFloat(await tv.locator('#frames').textContent()) <= 32);
+      assert.equal(await tv.locator('#room-code').textContent(), code);
+    }
+    console.log('OK · 240p, 360p y 480p, cambio en vivo y métricas independientes');
 
     await phone.evaluate(() => window.lastSocket.close(4002, 'test-drop'));
     await phone.waitForFunction(() => document.getElementById('controller-rtt').textContent.includes('1 reconexiones'));
@@ -141,7 +192,10 @@ async function run() {
   } finally {
     clearInterval(inputTimer);
     if (browser) await browser.close();
-    await new Promise(resolve => app.close(resolve));
+    if (app) await new Promise(resolve => app.close(resolve));
+    pages.closeAllConnections();
+    await new Promise(resolve => pages.close(resolve));
+    rmSync(staging, { recursive: true, force: true });
   }
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var client = window.partyTransport = {};
-  var socket, session, intent, retries, retryTimer, timer, lastPong, nextPing, sent;
+  var socket, session, intent, retries, retryTimer, timer, lastPong, nextPing, sent, relay;
   var now = function () { return performance.now ? performance.now() : Date.now(); };
 
   client.send = function (packet) {
@@ -11,7 +11,7 @@
 
   function connect() {
     var current;
-    try { current = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/socket'); }
+    try { current = new WebSocket(relay.replace(/^http/, 'ws') + '/socket'); }
     catch (error) { client.onstate('unsupported'); return; }
     socket = current;
     lastPong = now();
@@ -19,7 +19,7 @@
     nextPing = 0;
     client.onstate(retries ? 'retry' : 'connecting', retries);
     timer = setInterval(function () {
-      if (now() - lastPong > 6500) {
+      if (now() - lastPong > (current.entered ? 6500 : 90000)) {
         disconnected(1006);
         current.close();
         return;
@@ -72,9 +72,10 @@
     }
   }
 
-  client.start = function (request, saved) {
+  client.start = function (request, saved, origin) {
     client.stop(false);
     intent = request;
+    relay = origin;
     session = saved;
     retries = 0;
     if (!window.WebSocket) { client.onstate('unsupported'); return; }

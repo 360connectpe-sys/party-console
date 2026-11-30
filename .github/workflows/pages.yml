@@ -1,8 +1,8 @@
-name: Deploy diagnostic to GitHub Pages
+name: Deploy Party Console to GitHub Pages
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, phase-1/multiplayer-console]
   workflow_dispatch:
 
 permissions:
@@ -25,9 +25,13 @@ jobs:
       - uses: actions/configure-pages@v5
         with:
           enablement: true
+      - name: Prepare static site
+        env:
+          PARTY_RELAY_ORIGIN: ${{ vars.PARTY_RELAY_ORIGIN }}
+        run: node scripts/build-pages.cjs "${RUNNER_TEMP}/party-pages"
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: ${{ runner.temp }}/party-pages
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4

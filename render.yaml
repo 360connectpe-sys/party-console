@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: party-console-relay
+    runtime: node
+    plan: free
+    region: virginia
+    branch: phase-1/multiplayer-console
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: NODE_VERSION
+        value: 24.16.0
+      - key: FRONTEND_URL
+        value: https://360connectpe-sys.github.io/party-console/play/

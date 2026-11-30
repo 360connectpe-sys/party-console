@@ -4,7 +4,7 @@ La TV crea la sala y ejecuta el escenario a través de `/play/`. Hasta ocho celu
 
 ## Decisiones
 
-En la Samsung TU8000 con Tizen 5.5, el benchmark real de fase 0 midió 35,4 FPS a 640 × 360 con 80 objetos y 26,8 FPS con 240 objetos durante cinco minutos. El patio parte de **426 × 240 y 30 FPS**. Canvas 2D reutiliza un fondo prerenderizado y solo dibuja hasta ocho personajes por fotograma. La simulación usa pasos de 33,3 ms y admite hasta tres pasos de recuperación por callback. Al ocultar la pestaña se pausa la simulación. La resolución interna no depende del DPR ni del tamaño de la pantalla. Los scripts del navegador usan sintaxis ES5 y no cargan recursos externos.
+En la Samsung TU8000 con Tizen 5.5, el benchmark real de fase 0 midió 35,4 FPS a 640 × 360 con 80 objetos y 26,8 FPS con 240 objetos durante cinco minutos. El patio arranca a **426 × 240** y apunta a **30 FPS**. El TV puede cambiar entre 240p (426 × 240), 360p (640 × 360) y 480p (854 × 480) en la misma sala. El selector cambia el tamaño real de Canvas 2D, conserva el escenario y reinicia la ventana de métricas. Canvas 2D reutiliza un fondo prerenderizado y solo dibuja hasta ocho personajes por fotograma. La simulación usa pasos de 33,3 ms y admite hasta tres pasos de recuperación por callback. Al ocultar la pestaña se pausa la simulación. La resolución interna no depende del DPR ni del tamaño de la pantalla. Los scripts del navegador usan sintaxis ES5 y no cargan recursos externos.
 
 El servidor WSS reenvía estados de botones. La TV simula el movimiento y las colisiones con las paredes y los obstáculos. Los mandos no descargan el estado gráfico. Mientras se mantiene una pulsación, el mando la renueva cada 350 ms. El servidor la neutraliza si no recibe renovación en 1,2 s. Al perder una conexión, se neutralizan las entradas y se reserva el identificador durante dos minutos. La reanudación usa un token aleatorio guardado en `sessionStorage` y reintentos con espera creciente de hasta unos cinco segundos. Para recuperar la sala tras recargar la página del TV, pulsa **Recuperar sala** en la misma pestaña. **Cerrar sala** libera sus plazas inmediatamente. El estado de sala es volátil. Un reinicio del proceso requiere crear una sala nueva.
 
@@ -32,7 +32,34 @@ npm start
 
 Abre `http://127.0.0.1:3000/play/` en dos ventanas. Para probar HTTP/WS en una red local de confianza, inicia con `HOST=0.0.0.0 npm start` y abre `http://IP_DEL_EQUIPO:3000/play/` en el TV. Escanea el QR que muestra el TV. El QR usa el origen HTTP desde el que se abrió la consola salvo que se configure `PUBLIC_ORIGIN`. Para la prueba física final y para despliegue usa HTTPS/WSS con un certificado de confianza.
 
-## Desplegar con HTTPS y WSS
+## Publicación de pruebas físicas
+
+La rama de publicación es `phase-1/multiplayer-console`. El workflow empaqueta el diagnóstico en la raíz y copia el cliente a `play/`. Pages aloja el frontend y Render ejecuta el relay WSS, de modo que el TV y los celulares se conectan sin que quede encendido el equipo de desarrollo.
+
+### GitHub Pages
+
+1. En el repositorio [abre Settings → Pages](https://github.com/360connectpe-sys/party-console/settings/pages). En **Build and deployment → Source**, selecciona **GitHub Actions**. Hace falta acceso de administrador. Si el entorno **github-pages** limita las ramas de despliegue, agrega `phase-1/multiplayer-console` en **Settings → Environments → github-pages**.
+2. En [Actions](https://github.com/360connectpe-sys/party-console/actions), abre **Deploy Party Console to GitHub Pages** y vuelve a ejecutar el run de la rama de fase 1. La ejecución iniciada por el push tiene el workflow de esa rama.
+3. Al terminar en verde, abre la URL que se muestra en el job **deploy**. Con el dominio de proyecto predeterminado, el diagnóstico estará en `https://360connectpe-sys.github.io/party-console/` y la consola en `https://360connectpe-sys.github.io/party-console/play/`. Una ejecución del workflow antiguo desde una rama que publique solo el diagnóstico volvería a sustituir el artefacto de Pages.
+4. Opcionalmente, tras obtener el nombre real de servicio en Render, crea la variable de repositorio **PARTY_RELAY_ORIGIN** en **Settings → Secrets and variables → Actions → Variables** con el origen HTTPS sin barra final. Reejecuta el workflow. También se puede introducir el origen directamente en la pantalla de la consola.
+
+### Render · relay WSS gratuito
+
+1. Crea una cuenta en [Render](https://dashboard.render.com/register) con GitHub. En el panel, pulsa **New → Blueprint**, conecta el repositorio `360connectpe-sys/party-console` y autoriza el acceso de Render al repositorio si GitHub lo solicita.
+2. Selecciona la rama `phase-1/multiplayer-console` y el archivo `render.yaml`. Revisa que el servicio sea **Free**, región **Virginia**, y confirma el despliegue. Virginia es el punto inicial en la costa este de EE. UU. La ruta y el RTT desde Perú dependen del operador y se deben comprobar en el TV y el celular.
+3. Si usas **New → Web Service** en vez de Blueprint, configura el mismo repositorio y rama, **Runtime: Node**, **Region: Virginia**, **Instance Type: Free**, **Build Command: `npm ci --omit=dev`**, **Start Command: `npm start`**, **Health Check Path: `/healthz`** y las variables `HOST=0.0.0.0`, `NODE_VERSION=24.16.0` y `FRONTEND_URL=https://360connectpe-sys.github.io/party-console/play/`. Render asigna `PORT` y `RENDER_EXTERNAL_URL`.
+4. Una vez que el servicio esté **Live**, copia el origen HTTPS exacto que muestra Render y abre `<origen-https>/healthz`. Debe responder `ok`. El WebSocket se abre en `wss://<host-asignado>/socket`. Si usas otro dominio para Pages, configura `FRONTEND_URL` con la URL HTTPS completa de la consola y su barra final. El servidor usa esa URL tanto para el origen permitido como para generar las invitaciones.
+5. En el plan gratuito, el servicio puede suspenderse por inactividad. El primer acceso puede tardar cerca de un minuto. Una suspensión o reinicio pierde las salas en memoria. Si Render solicita verificación de cuenta, complétala en su panel y comprueba que la instancia siga marcada como **Free**. [Plan gratuito](https://render.com/docs/free) · [Regiones](https://render.com/docs/regions) · [WebSocket](https://render.com/docs/websocket)
+
+### TV y celulares
+
+1. Antes de abrir la consola en la TV, abre `<origen-https>/healthz` en el celular para despertar el relay. Espera `ok`.
+2. En el navegador Samsung, abre la URL de Pages que acaba en `/party-console/play/`. Introduce el origen HTTPS de Render en **Servidor de la sala** si aparece vacío y pulsa **Crear sala**. El campo recuerda el origen en esa pestaña.
+3. Desde Android o iPhone, escanea el QR con la cámara y abre el enlace en Chrome o Safari. El enlace incluye el código y el origen del relay. Para entrar manualmente, abre la URL de la consola, escribe el mismo origen HTTPS y el código del TV, y pulsa **Unirme como jugador**.
+4. En el TV selecciona **240p**, **360p** y **480p** por turnos. Conserva el mismo número de mandos y repite una carga de movimiento comparable durante al menos 60 segundos en cada resolución. Fotografía FPS, p95, fotogramas de más de 50 ms y conectados. Anota el RTT celular ↔ TV y su jitter en el mando.
+5. Interrumpe y restaura brevemente el Wi-Fi de un mando. Comprueba que mantenga el número de jugador. En la misma Wi-Fi, pulsa **Probar WebRTC** para intentar una medición directa. El movimiento sigue por WSS.
+
+## Despliegue alternativo con proxy HTTPS
 
 Usa un dominio que resuelva al servidor y un certificado cuyo nombre y cadena sean válidos para TV y celulares. Mantén el servidor de Node ligado a loopback cuando esté detrás de un proxy TLS.
 
@@ -49,7 +76,7 @@ consola.example.com {
 }
 ```
 
-Configura el proceso con un supervisor para reiniciarlo si falla. Si prefieres TLS directo en Node, configura `TLS_CERT` con la cadena PEM y `TLS_KEY` con su clave, además de `HOST`, `PORT` y `PUBLIC_ORIGIN`. El servidor requiere TLS 1.2 o superior. El origen público debe coincidir exactamente con el del navegador y no llevar barra final. Tras un despliegue autorizado, verifica `/healthz`, abre `/play/`, crea una sala y comprueba el QR desde un segundo dispositivo. El relay y la memoria de salas deben residir en un solo proceso para esta fase. El workflow de Pages empaqueta únicamente el diagnóstico estático. El servidor Node aloja la fase 1.
+Configura el proceso con un supervisor para reiniciarlo si falla. Si prefieres TLS directo en Node, configura `TLS_CERT` con la cadena PEM y `TLS_KEY` con su clave, además de `HOST`, `PORT` y `PUBLIC_ORIGIN`. El servidor requiere TLS 1.2 o superior. El origen público debe coincidir exactamente con el del navegador y no llevar barra final. Tras un despliegue autorizado, verifica `/healthz`, abre `/play/`, crea una sala y comprueba el QR desde un segundo dispositivo. El relay y la memoria de salas deben residir en un solo proceso para esta fase. Opcionalmente se puede servir todo desde el proceso Node. Para Pages con proxy propio, configura además `FRONTEND_URL` tal como en Render.
 
 ## Verificación
 
